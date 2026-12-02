@@ -1705,13 +1705,12 @@ function saveImage() {
         // 공시가격을 조회해 시가표준액을 채운 뒤 계산한다 (조회 실패해도 계산은 진행, 이때 채권은 0원)
         if (lookupAddress) await runAptLookup(lookupAddress);
 
+        await bondRateReady;   // 오늘 채권할인율이 들어오기 전에 계산하면 기본값(11.8)으로 계산된다
         calculateBtn.click();
     }
 
-    applyUrlParams();
-
     // 오늘의 채권할인율 자동 채움 (GitHub Actions가 매일 갱신하는 bond_rate.json 사용)
-    fetch('./bond_rate.json')
+    const bondRateReady = fetch('./bond_rate.json')
         .then(res => res.ok ? res.json() : null)
         .then(data => {
             if (data && data.rate) {
@@ -1722,4 +1721,6 @@ function saveImage() {
             }
         })
         .catch(() => {});
+
+    applyUrlParams();
 });

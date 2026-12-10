@@ -1678,7 +1678,8 @@ function saveImage() {
             addressInput.dispatchEvent(new Event('input'));
 
             // 주소 끝의 "2314동 803호"를 동·호 칸으로 옮기고, 괄호와 동·호를 뗀 기본주소를 조회에 쓴다
-            const unitMatch = addressInput.value.match(/(\S+?)\s*동\s+(\d+)\s*호\s*$/);
+            // 동 없이 "201호"로 끝나는 주소(단동 건물)는 동 칸을 비운 채 호만 옮긴다
+            const unitMatch = addressInput.value.match(/(\S+?)\s*동\s+(\d+)\s*호\s*$/) || addressInput.value.match(/\s()(\d+)\s*호\s*$/);
             if (type !== 'commercial' && type !== 'land' && unitMatch) {
                 document.getElementById('aptDong').value = unitMatch[1];
                 document.getElementById('aptHo').value = unitMatch[2];

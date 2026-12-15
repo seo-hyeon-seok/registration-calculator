@@ -36,4 +36,20 @@ assert.strictEqual(r.total, 2076990 + 10);
 r = calcInherit({ ...base, price: 2e8, bondDiscount: 13.65 });
 assert.strictEqual(r.bond.amount, 8400000);
 assert.strictEqual(r.bond.cost, 1146600);
+// 부동산 종류별 (법무통 실측, 사이트 값은 10원 오차분만 차이)
+r = calcInherit({ ...base, type: 'commercial', price: 5e8 });   // 사이트 16,518,990
+assert.deepStrictEqual([r.tax, r.edu, r.rural, r.total], [14000000, 800000, 1000000, 16519000]);
+r = calcInherit({ ...base, type: 'commercial', price: 3e7 });   // 사이트 1,237,990
+assert.strictEqual(r.total, 1238000);
+r = calcInherit({ ...base, type: 'land', price: 2e8, parcels: 3 });   // 사이트 6,793,990
+assert.strictEqual(r.stamp, 45000);
+assert.strictEqual(r.total, 6794000);
+r = calcInherit({ ...base, type: 'house', price: 2e8, parcels: 3 });   // 사이트 6,393,990
+assert.strictEqual(r.total, 6394000);
+r = calcInherit({ ...base, type: 'farm', price: 2e8 });   // 사이트 804,000
+assert.deepStrictEqual([r.tax, r.edu, r.rural, r.total], [0, 360000, 0, 804000]);
+r = calcInherit({ ...base, type: 'farm', price: 2e8, parcels: 3 });   // 사이트 834,000
+assert.strictEqual(r.total, 834000);
+r = calcInherit({ ...base, type: 'farm', price: 5e8 });   // 사이트 1,619,000
+assert.strictEqual(r.total, 1619000);
 console.log('모든 테스트 통과');

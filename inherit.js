@@ -1,4 +1,4 @@
-// 법무통 상속등기 비용 계산 로직과 화면 제어 (주택, 취득자 1명)
+// 법무통 상속등기 비용 계산 로직과 화면 제어 (취득자 1명, 아파트·주택·상가·농지·농지외)
 
 // ===== 법무통 수수료계산기(상속등기)에서 확인한 값 =====
 
@@ -47,29 +47,47 @@ function calcBond(price, isMetro, discountRatePercent) {
     return { rate, amount, cost };
 }
 
+// 부동산 종류별 규칙 (법무통 수수료계산기 실측)
+// hasArea: 85㎡ 구분, hasNoHouse: 무주택 특례, hasParcels: 필지 수 입력, taxRate/eduRate/ruralAlways: 고정 요율
+const TYPE_RULES = {
+    apt:        { name: '아파트',        hasArea: true,  hasNoHouse: true,  hasParcels: false },
+    house:      { name: '주택',          hasArea: true,  hasNoHouse: true,  hasParcels: true },
+    commercial: { name: '상가·오피스텔', hasArea: false, hasNoHouse: false, hasParcels: false, ruralAlways: true },
+    land:       { name: '농지외 토지',   hasArea: false, hasNoHouse: false, hasParcels: true,  ruralAlways: true },
+    farm:       { name: '농지',          hasArea: false, hasNoHouse: false, hasParcels: true,  taxRate: 0, eduRate: 0.0018, ruralRate: 0 }
+};
+
+// 요율 곱셈 부동소수점 오차를 피하려고 반올림 후 10원 미만 절사
+function floorTen(price, rate) {
+    return Math.floor(Math.round(price * rate * 1e6) / 1e6 / 10) * 10;
+}
+
 /**
  * 상속등기 비용 계산
- * @param {{price:number, over85:boolean, noHouse:boolean, isMetro:boolean, bondDiscount:number}} p
+ * @param {{type:string, price:number, parcels:number, over85:boolean, noHouse:boolean, isMetro:boolean, bondDiscount:number}} p
  */
 function calcInherit(p) {
-    const taxRate = p.noHouse ? 0.008 : 0.028;       // 무주택(1가구1주택 특례) 0.8%, 그 외 2.8%
-    const eduRate = 0.0016;
-    const ruralRate = p.over85 ? 0.002 : 0;           // 농특세는 85㎡ 초과만
+    const rule = TYPE_RULES[p.type || 'apt'];
+    const parcels = rule.hasParcels ? (p.parcels || 1) : 1;
 
-    // 곱셈 부동소수점 오차를 피하려고 천분율 정수로 계산 후 10원 미만 절사
-    const tax = Math.floor(Math.round(p.price * taxRate * 1e6) / 1e6 / 10) * 10;
-    const edu = Math.floor(Math.round(p.price * eduRate * 1e6) / 1e6 / 10) * 10;
-    const rural = Math.floor(Math.round(p.price * ruralRate * 1e6) / 1e6 / 10) * 10;
+    // 취득세: 무주택 특례 0.8%, 그 외 2.8% (농지는 법무통 표시대로 0)
+    const taxRate = rule.taxRate !== undefined ? rule.taxRate : (rule.hasNoHouse && p.noHouse ? 0.008 : 0.028);
+    const eduRate = rule.eduRate !== undefined ? rule.eduRate : 0.0016;
+    // 농특세: 상가·농지외는 항상 0.2%, 주택류는 85㎡ 초과만
+    const ruralRate = rule.ruralRate !== undefined ? rule.ruralRate : ((rule.ruralAlways || p.over85) ? 0.002 : 0);
 
+    const tax = floorTen(p.price, taxRate);
+    const edu = floorTen(p.price, eduRate);
+    const rural = floorTen(p.price, ruralRate);
+
+    const stamp = STAMP_FEE * parcels;
     const fee = calcLegalFee(p.price);
     const vat = Math.round(fee * 0.1);
     const bond = calcBond(p.price, p.isMetro, p.bondDiscount);
 
     return {
-        tax, edu, rural,
-        stamp: STAMP_FEE,
-        fee, vat,
-        total: tax + edu + rural + STAMP_FEE + fee + vat,   // 채권은 잔금일 별도 정산이라 제외
+        tax, edu, rural, stamp, fee, vat, taxRate, eduRate, ruralRate, parcels,
+        total: tax + edu + rural + stamp + fee + vat,   // 채권은 잔금일 별도 정산이라 제외
         bond
     };
 }
@@ -82,13 +100,13 @@ function fmt(n) {
 
 // 법무통 견적서 줄(항목명/금액/비고)로 변환
 function buildRows(r, p) {
-    const taxPct = p.noHouse ? '0.8%' : '2.8%';
+    const pct = v => `${+(v * 100).toFixed(2)}%`;
     const rows = [
-        ['취득세', r.tax, `${taxPct} (과세표준 ${fmt(p.price)}원)`],
-        ['지방교육세', r.edu, '0.16%'],
+        ['취득세', r.tax, `${pct(r.taxRate)} (과세표준 ${fmt(p.price)}원)`],
+        ['지방교육세', r.edu, pct(r.eduRate)],
     ];
-    if (r.rural > 0) rows.push(['농어촌특별세', r.rural, '0.2% (85㎡ 초과)']);
-    rows.push(['증지대', r.stamp, '']);
+    if (r.rural > 0) rows.push(['농어촌특별세', r.rural, pct(r.ruralRate)]);
+    rows.push(['증지대', r.stamp, r.parcels > 1 ? `15,000원 x ${r.parcels}필지` : '']);
     rows.push(['법정 수수료', r.fee, '']);
     rows.push(['부가가치세', r.vat, '법정 수수료의 10%']);
     return rows;
@@ -101,6 +119,18 @@ function initPage() {
     const resultBox = document.getElementById('result');
     const copyBtn = document.getElementById('copyBtn');
     let lastRows = [];
+
+    // 부동산 종류에 맞춰 입력칸 표시
+    const typeOf = () => document.querySelector('input[name=type]:checked').value;
+    function updateVisibility() {
+        const rule = TYPE_RULES[typeOf()];
+        document.getElementById('areaGroup').classList.toggle('hidden', !rule.hasArea);
+        document.getElementById('houseGroup').classList.toggle('hidden', !rule.hasNoHouse);
+        document.getElementById('parcelGroup').classList.toggle('hidden', !rule.hasParcels);
+        document.getElementById('farmNote').classList.toggle('hidden', typeOf() !== 'farm');
+    }
+    document.querySelectorAll('input[name=type]').forEach(el => el.addEventListener('change', updateVisibility));
+    updateVisibility();
 
     // 금액 입력에 천 단위 콤마
     priceInput.addEventListener('input', () => {
@@ -124,6 +154,8 @@ function initPage() {
             return;
         }
         const p = {
+            type: typeOf(),
+            parcels: Number(document.getElementById('parcels').value),
             price,
             over85: document.querySelector('input[name=area]:checked').value === 'over',
             noHouse: document.querySelector('input[name=house]:checked').value === 'none',
@@ -138,7 +170,9 @@ function initPage() {
                 `<tr><td>${name}</td><td class="num">${fmt(amount)}원</td><td>${note}</td></tr>`)
             .join('');
         document.getElementById('total').textContent = `${fmt(r.total)}원`;
-        document.getElementById('bondInfo').textContent = r.bond.amount > 0
+        document.getElementById('bondInfo').textContent = p.type === 'farm'
+            ? '농지는 채권 매입 여부를 별도로 확인하세요'
+            : r.bond.amount > 0
             ? `채권 매입액 ${fmt(r.bond.amount)}원 (매입률 ${(r.bond.rate * 100).toFixed(1)}%) → 할인율 ${p.bondDiscount}% 적용 부담액 ${fmt(r.bond.cost)}원`
             : '채권 매입 대상 아님 (1천만 원 미만)';
         resultBox.classList.remove('hidden');

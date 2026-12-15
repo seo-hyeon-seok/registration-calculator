@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 법무통 상속등기 비용 계산기 (주택, 취득자 1명) -->
+<!-- 법무통 상속등기 비용 계산기 (취득자 1명, 아파트·주택·상가·농지·농지외) -->
 <html lang="ko" data-theme="office-brown">
 <head>
     <meta charset="UTF-8">
@@ -14,7 +14,7 @@
             <div class="header-title">
                 <div class="header-text">
                     <h1 class="ds-h1">상속등기 비용 계산기</h1>
-                    <p class="subtitle">법무통 견적서에 바로 옮겨 적는 상속등기 비용 (주택, 취득자 1명)</p>
+                    <p class="subtitle">법무통 견적서에 바로 옮겨 적는 상속등기 비용 (취득자 1명)</p>
                 </div>
             </div>
         </header>
@@ -24,11 +24,34 @@
                 <h2 class="ds-h4">1. 상속 정보</h2>
 
                 <div class="option-group">
+                    <label class="ds-label">부동산 종류</label>
+                    <div class="radio-group">
+                        <label class="radio-label"><input type="radio" name="type" value="apt" checked><span>아파트</span></label>
+                        <label class="radio-label"><input type="radio" name="type" value="house"><span>주택</span></label>
+                        <label class="radio-label"><input type="radio" name="type" value="commercial"><span>상가·오피스텔</span></label>
+                        <label class="radio-label"><input type="radio" name="type" value="farm"><span>농지</span></label>
+                        <label class="radio-label"><input type="radio" name="type" value="land"><span>농지외 토지</span></label>
+                    </div>
+                </div>
+
+                <div class="option-group" style="margin-top: 20px;">
                     <label class="ds-label" for="price">공시지가 (시가표준액)</label>
                     <input type="text" class="ds-input" id="price" inputmode="numeric" placeholder="예: 200,000,000">
                 </div>
 
-                <div class="option-group" style="margin-top: 20px;">
+                <div class="option-group" id="parcelGroup" style="margin-top: 20px;">
+                    <label class="ds-label" for="parcels">필지 수 (증지대 필지당 15,000원)</label>
+                    <select class="ds-input" id="parcels">
+                        <option value="1">1필지</option><option value="2">2필지</option><option value="3">3필지</option>
+                        <option value="4">4필지</option><option value="5">5필지</option><option value="6">6필지</option>
+                        <option value="7">7필지</option><option value="8">8필지</option><option value="9">9필지</option>
+                        <option value="10">10필지</option>
+                    </select>
+                </div>
+
+                <p id="farmNote" class="hidden" style="margin-top: 12px; color: var(--warning-color);">농지는 법무통 계산기 표시값(취득세 0, 교육세 0.18%)을 그대로 따른 것이라 실제 세율과 다를 수 있습니다. 견적 전에 확인하세요.</p>
+
+                <div class="option-group" id="areaGroup" style="margin-top: 20px;">
                     <label class="ds-label">전용면적</label>
                     <div class="radio-group">
                         <label class="radio-label"><input type="radio" name="area" value="under" checked><span>85㎡ 이하</span></label>
@@ -36,7 +59,7 @@
                     </div>
                 </div>
 
-                <div class="option-group" style="margin-top: 20px;">
+                <div class="option-group" id="houseGroup" style="margin-top: 20px;">
                     <label class="ds-label">1세대 1주택 특례 (무주택 감면)</label>
                     <div class="radio-group">
                         <label class="radio-label"><input type="radio" name="house" value="one" checked><span>해당 없음 (2.8%)</span></label>

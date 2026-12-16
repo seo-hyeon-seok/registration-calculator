@@ -190,19 +190,21 @@ function initPage() {
 
         // 국민주택채권
         const heirNote = p.heirs > 1 ? `상속인 ${p.heirs}명 균등분할, 1인당 ${fmt(p.price / p.heirs)}원 기준 누진표 적용` : '';
+        const bondNoteEl = document.getElementById('bondNote');
         if (p.type === 'farm') {
             document.getElementById('bondAmount').textContent = '별도 확인';
             document.getElementById('bondRatePct').textContent = '-';
             document.getElementById('bondCost').textContent = '별도 확인';
             document.getElementById('bondTotal').textContent = '별도 확인';
-            document.getElementById('bondNote').textContent = '농지는 채권 매입 여부를 별도로 확인하세요';
+            bondNoteEl.textContent = '농지는 채권 매입 여부를 별도로 확인하세요';
         } else {
             document.getElementById('bondAmount').textContent = `${fmt(r.bond.amount)}원`;
             document.getElementById('bondRatePct').textContent = `${(r.bond.rate * 100).toFixed(1)}%`;
             document.getElementById('bondCost').textContent = `${fmt(r.bond.cost)}원`;
             document.getElementById('bondTotal').textContent = `${fmt(r.bond.cost)}원`;
-            document.getElementById('bondNote').textContent = r.bond.amount > 0 ? heirNote : '채권 매입 대상 아님 (1천만 원 미만)';
+            bondNoteEl.textContent = r.bond.amount > 0 ? heirNote : '채권 매입 대상 아님 (1천만 원 미만)';
         }
+        bondNoteEl.classList.toggle('hidden', !bondNoteEl.textContent);
 
         // 기타 비용
         document.getElementById('stampAmount').textContent = `${fmt(r.stamp)}원`;

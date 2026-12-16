@@ -164,6 +164,7 @@ function initPage() {
     calcBtn.addEventListener('click', () => {
         const price = Number(priceInput.value.replace(/[^\d]/g, ''));
         if (!price) {
+            alert('공시지가를 입력하세요');
             priceInput.focus();
             return;
         }

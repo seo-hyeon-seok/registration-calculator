@@ -96,18 +96,101 @@
                 <button class="ds-btn ds-btn-primary" id="calcBtn" style="margin-top: 24px; width: 100%;">비용 계산하기</button>
             </section>
 
-            <section class="result-section ds-card hidden" id="result">
-                <h2 class="ds-h4">2. 견적서 항목</h2>
-                <table style="width: 100%; border-collapse: collapse;">
-                    <thead>
-                        <tr><th align="left">항목</th><th align="right">금액</th><th align="left">비고</th></tr>
-                    </thead>
-                    <tbody id="rows"></tbody>
-                </table>
-                <p style="margin-top: 16px;"><strong>합계 <span id="total"></span></strong></p>
-                <p style="margin-top: 8px; color: var(--text-secondary);">국민주택채권은 합계에 포함하지 않고 잔금일에 별도 정산합니다.</p>
-                <p id="bondInfo" style="margin-top: 4px; color: var(--text-secondary);"></p>
-                <button class="ds-btn ds-btn-secondary" id="copyBtn" style="margin-top: 16px;">견적서 줄 복사</button>
+            <section class="result-section hidden" id="result">
+                <h2>상속등기 비용 계산 결과</h2>
+
+                <!-- 취득세 -->
+                <div class="result-card ds-card">
+                    <div class="result-header">
+                        <h3>취득세 관련</h3>
+                        <span class="result-total" id="acquisitionTotal">0원</span>
+                    </div>
+                    <div class="result-details">
+                        <div class="result-row">
+                            <span>취득세</span>
+                            <span id="taxAmount">0원</span>
+                        </div>
+                        <div class="result-row">
+                            <span>지방교육세</span>
+                            <span id="eduAmount">0원</span>
+                        </div>
+                        <div class="result-row" id="ruralRow">
+                            <span>농어촌특별세</span>
+                            <span id="ruralAmount">0원</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 국민주택채권 -->
+                <div class="result-card ds-card">
+                    <div class="result-header">
+                        <h3>국민주택채권</h3>
+                        <span class="result-total" id="bondTotal">0원</span>
+                    </div>
+                    <div class="result-details">
+                        <div class="result-row">
+                            <span>채권매입액</span>
+                            <span id="bondAmount">0원</span>
+                        </div>
+                        <div class="result-row">
+                            <span>채권매입률</span>
+                            <span id="bondRatePct">0%</span>
+                        </div>
+                        <div class="result-row highlight">
+                            <span>실제 부담액 (할인매도시)</span>
+                            <span id="bondCost">0원</span>
+                        </div>
+                    </div>
+                    <div class="result-note" id="bondNote"></div>
+                </div>
+
+                <!-- 기타 비용 -->
+                <div class="result-card ds-card">
+                    <div class="result-header">
+                        <h3>기타 비용</h3>
+                        <span class="result-total" id="otherTotal">0원</span>
+                    </div>
+                    <div class="result-details">
+                        <div class="result-row" id="stampRow">
+                            <span>증지대</span>
+                            <span id="stampAmount">0원</span>
+                        </div>
+                        <div class="result-row">
+                            <span>법정 수수료</span>
+                            <span class="editable-fee-wrap"><input type="text" id="feeInput" class="fee-input" value="0">원</span>
+                        </div>
+                        <div class="result-row">
+                            <span>부가가치세</span>
+                            <span id="vatAmount">0원</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 총 비용 -->
+                <div class="result-card ds-card total-card">
+                    <div class="result-header">
+                        <h3>총 등기비용</h3>
+                        <span class="result-total grand-total" id="grandTotal">0원</span>
+                    </div>
+                    <div class="result-breakdown">
+                        <div class="breakdown-item">
+                            <span>취득세 관련</span>
+                            <span id="summaryTax">0원</span>
+                        </div>
+                        <div class="breakdown-item">
+                            <span>채권 할인부담금</span>
+                            <span id="summaryBond">0원</span>
+                        </div>
+                        <div class="breakdown-item">
+                            <span>기타 비용</span>
+                            <span id="summaryOther">0원</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="copy-buttons">
+                    <button class="copy-btn ds-btn ds-btn-secondary ds-btn-sm" id="copyBtn">견적서 줄 복사</button>
+                </div>
             </section>
         </main>
     </div>

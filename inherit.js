@@ -106,27 +106,15 @@ function fmt(n) {
     return Number(n).toLocaleString('ko-KR');
 }
 
-// 법무통 견적서 줄(항목명/금액/비고)로 변환
-function buildRows(r, p) {
-    const pct = v => `${+(v * 100).toFixed(2)}%`;
-    const rows = [
-        ['취득세', r.tax, `${pct(r.taxRate)} (과세표준 ${fmt(p.price)}원)`],
-        ['지방교육세', r.edu, pct(r.eduRate)],
-    ];
-    if (r.rural > 0) rows.push(['농어촌특별세', r.rural, pct(r.ruralRate)]);
-    rows.push(['증지대', r.stamp, r.parcels > 1 ? `18,000원 x ${r.parcels}필지` : '']);
-    rows.push(['법정 수수료', r.fee, '']);
-    rows.push(['부가가치세', r.vat, '법정 수수료의 10%']);
-    return rows;
-}
-
 function initPage() {
     const priceInput = document.getElementById('price');
     const bondRateInput = document.getElementById('bondRate');
     const calcBtn = document.getElementById('calcBtn');
     const resultBox = document.getElementById('result');
+    const feeInput = document.getElementById('feeInput');
     const copyBtn = document.getElementById('copyBtn');
-    let lastRows = [];
+    let lastR = null;
+    let lastP = null;
 
     // 부동산 종류에 맞춰 입력칸 표시
     const typeOf = () => document.querySelector('input[name=type]:checked').value;
@@ -155,6 +143,24 @@ function initPage() {
         })
         .catch(() => { /* 직접 입력 가능하므로 무시 */ });
 
+    // 법정 수수료를 직접 수정하면 부가가치세·기타비용·총액을 다시 계산
+    function recalcOther() {
+        if (!lastR || !lastP) return;
+        const fee = Number(feeInput.value.replace(/[^\d]/g, '')) || 0;
+        const vat = Math.round(fee * 0.1);
+        const otherTotal = lastR.stamp + fee + vat;
+        const bondCost = lastP.type === 'farm' ? 0 : lastR.bond.cost;
+        document.getElementById('vatAmount').textContent = `${fmt(vat)}원`;
+        document.getElementById('otherTotal').textContent = `${fmt(otherTotal)}원`;
+        document.getElementById('summaryOther').textContent = `${fmt(otherTotal)}원`;
+        document.getElementById('grandTotal').textContent = `${fmt(lastR.tax + lastR.edu + lastR.rural + bondCost + otherTotal)}원`;
+    }
+    feeInput.addEventListener('input', () => {
+        const digits = feeInput.value.replace(/[^\d]/g, '');
+        feeInput.value = digits ? fmt(digits) : '';
+        recalcOther();
+    });
+
     calcBtn.addEventListener('click', () => {
         const price = Number(priceInput.value.replace(/[^\d]/g, ''));
         if (!price) {
@@ -172,28 +178,71 @@ function initPage() {
             bondDiscount: Number(bondRateInput.value) || 0
         };
         const r = calcInherit(p);
-        lastRows = buildRows(r, p);
+        lastR = r;
+        lastP = p;
 
-        document.getElementById('rows').innerHTML = lastRows
-            .map(([name, amount, note]) =>
-                `<tr><td>${name}</td><td class="num">${fmt(amount)}원</td><td>${note}</td></tr>`)
-            .join('');
-        document.getElementById('total').textContent = `${fmt(r.total)}원`;
-        const heirNote = p.heirs > 1 ? ` (상속인 ${p.heirs}명 균등분할, 1인당 ${fmt(p.price / p.heirs)}원 기준 누진표 적용)` : '';
-        document.getElementById('bondInfo').textContent = p.type === 'farm'
-            ? '농지는 채권 매입 여부를 별도로 확인하세요'
-            : r.bond.amount > 0
-            ? `채권 매입액 ${fmt(r.bond.amount)}원 (매입률 ${(r.bond.rate * 100).toFixed(1)}%) → 할인율 ${p.bondDiscount}% 적용 부담액 ${fmt(r.bond.cost)}원${heirNote}`
-            : '채권 매입 대상 아님 (1천만 원 미만)';
+        // 취득세 관련
+        document.getElementById('taxAmount').textContent = `${fmt(r.tax)}원`;
+        document.getElementById('eduAmount').textContent = `${fmt(r.edu)}원`;
+        document.getElementById('ruralAmount').textContent = `${fmt(r.rural)}원`;
+        document.getElementById('ruralRow').classList.toggle('hidden', r.rural <= 0);
+        document.getElementById('acquisitionTotal').textContent = `${fmt(r.tax + r.edu + r.rural)}원`;
+
+        // 국민주택채권
+        const heirNote = p.heirs > 1 ? `상속인 ${p.heirs}명 균등분할, 1인당 ${fmt(p.price / p.heirs)}원 기준 누진표 적용` : '';
+        if (p.type === 'farm') {
+            document.getElementById('bondAmount').textContent = '별도 확인';
+            document.getElementById('bondRatePct').textContent = '-';
+            document.getElementById('bondCost').textContent = '별도 확인';
+            document.getElementById('bondTotal').textContent = '별도 확인';
+            document.getElementById('bondNote').textContent = '농지는 채권 매입 여부를 별도로 확인하세요';
+        } else {
+            document.getElementById('bondAmount').textContent = `${fmt(r.bond.amount)}원`;
+            document.getElementById('bondRatePct').textContent = `${(r.bond.rate * 100).toFixed(1)}%`;
+            document.getElementById('bondCost').textContent = `${fmt(r.bond.cost)}원`;
+            document.getElementById('bondTotal').textContent = `${fmt(r.bond.cost)}원`;
+            document.getElementById('bondNote').textContent = r.bond.amount > 0 ? heirNote : '채권 매입 대상 아님 (1천만 원 미만)';
+        }
+
+        // 기타 비용
+        document.getElementById('stampAmount').textContent = `${fmt(r.stamp)}원`;
+        feeInput.value = fmt(r.fee);
+        document.getElementById('vatAmount').textContent = `${fmt(r.vat)}원`;
+        const otherTotal = r.stamp + r.fee + r.vat;
+        document.getElementById('otherTotal').textContent = `${fmt(otherTotal)}원`;
+
+        // 총 등기비용 (채권은 농지일 때만 별도 정산이라 제외)
+        const bondCost = p.type === 'farm' ? 0 : r.bond.cost;
+        document.getElementById('summaryTax').textContent = `${fmt(r.tax + r.edu + r.rural)}원`;
+        document.getElementById('summaryBond').textContent = `${fmt(bondCost)}원`;
+        document.getElementById('summaryOther').textContent = `${fmt(otherTotal)}원`;
+        document.getElementById('grandTotal').textContent = `${fmt(r.tax + r.edu + r.rural + bondCost + otherTotal)}원`;
+
         resultBox.classList.remove('hidden');
     });
 
-    // 견적서에 붙여넣기 쉬운 탭 구분 텍스트로 복사
+    // 견적서에 붙여넣기 쉬운 탭 구분 텍스트로 복사 (법정 수수료는 수정한 값 기준)
     copyBtn.addEventListener('click', () => {
-        const text = lastRows.map(([name, amount, note]) => `${name}\t${amount}\t${note}`).join('\n');
+        if (!lastR || !lastP) return;
+        const fee = Number(feeInput.value.replace(/[^\d]/g, '')) || lastR.fee;
+        const vat = Math.round(fee * 0.1);
+        const pct = v => `${+(v * 100).toFixed(2)}%`;
+        const rows = [
+            ['취득세', lastR.tax, `${pct(lastR.taxRate)} (과세표준 ${fmt(lastP.price)}원)`],
+            ['지방교육세', lastR.edu, pct(lastR.eduRate)]
+        ];
+        if (lastR.rural > 0) rows.push(['농어촌특별세', lastR.rural, pct(lastR.ruralRate)]);
+        rows.push(['증지대', lastR.stamp, lastR.parcels > 1 ? `18,000원 x ${lastR.parcels}필지` : '']);
+        rows.push(['법정 수수료', fee, '']);
+        rows.push(['부가가치세', vat, '법정 수수료의 10%']);
+        const text = rows.map(([name, amount, note]) => `${name}\t${amount}\t${note}`).join('\n');
         navigator.clipboard.writeText(text).then(() => {
-            copyBtn.textContent = '복사됨';
-            setTimeout(() => { copyBtn.textContent = '견적서 줄 복사'; }, 1500);
+            copyBtn.textContent = '복사 완료!';
+            copyBtn.classList.add('copied');
+            setTimeout(() => {
+                copyBtn.textContent = '견적서 줄 복사';
+                copyBtn.classList.remove('copied');
+            }, 2000);
         });
     });
 }

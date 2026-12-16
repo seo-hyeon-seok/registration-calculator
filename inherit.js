@@ -1,19 +1,22 @@
-// 법무통 상속등기 비용 계산 로직과 화면 제어 (상속인 다수 지분 균등분할 지원, 아파트·주택·상가·농지·농지외)
+// 법무월드 상속등기 비용 계산 로직과 화면 제어 (상속인 다수 지분 균등분할 지원, 아파트·주택·상가·농지·농지외)
 
-// ===== 법무통 수수료계산기(상속등기)에서 확인한 값 =====
+// ===== 사무실 상속 견적 엑셀(법무월드 기준, 실제 견적서 작성에 사용)에서 역산한 값 =====
 
 // 법정 수수료(보수, 부가세 별도) 누진 구간. 공시지가 기준, 부동산 종류와 무관
 const FEE_TIERS = [
-    { upTo: 50000000, rate: 0 },        // 5천만 이하 250,000 고정
+    { upTo: 50000000, rate: 0 },        // 5천만 이하 210,000 고정
     { upTo: 100000000, rate: 0.0010 },
     { upTo: 300000000, rate: 0.0009 },
     { upTo: 500000000, rate: 0.0008 },
     { upTo: 1000000000, rate: 0.0007 },
     { upTo: 2000000000, rate: 0.0005 },
-    { upTo: Infinity, rate: 0.0004 }
+    { upTo: 20000000000, rate: 0.0004 },
+    { upTo: Infinity, rate: 0.0001 }
 ];
-const BASE_FEE = 250000;
+const BASE_FEE = 210000;
 const STAMP_FEE = 18000;   // 증지대 (필지당, 이폼 1건). 법무통 계산기 표시값은 15,000이나 사용자 지정으로 18,000 적용 (2026-12-16)
+const EXTRA_VAT_BASE = 300000;   // 채권매입매도신청 40,000 + 세금신고납부대행 50,000 + 원인증서작성 50,000 + 교통비 및 일당 160,000 (법무월드 고정 실비, 부가세 과세표준에 포함)
+const EXTRA_NO_VAT = 10000;      // 제증명료 (법무월드 고정, 부가세 없음)
 
 // 국민주택채권 무상취득 매입률 (천분율 → 소수). metro=특별·광역시, other=기타
 const BOND_FREE_TABLE = [
@@ -54,14 +57,14 @@ function calcBondShared(price, heirs, isMetro, discountRatePercent) {
     return { rate: perHeir.rate, amount: perHeir.amount * heirs, cost: perHeir.cost * heirs };
 }
 
-// 부동산 종류별 규칙 (법무통 수수료계산기 실측)
+// 부동산 종류별 규칙 (법무월드 상속 엑셀 역산)
 // hasArea: 85㎡ 구분, hasNoHouse: 무주택 특례, hasParcels: 필지 수 입력, taxRate/eduRate/ruralAlways: 고정 요율
 const TYPE_RULES = {
     apt:        { name: '아파트',        hasArea: true,  hasNoHouse: true,  hasParcels: false },
     house:      { name: '주택',          hasArea: true,  hasNoHouse: true,  hasParcels: true },
     commercial: { name: '상가·오피스텔', hasArea: false, hasNoHouse: false, hasParcels: false, ruralAlways: true },
     land:       { name: '농지외 토지',   hasArea: false, hasNoHouse: false, hasParcels: true,  ruralAlways: true },
-    farm:       { name: '농지',          hasArea: false, hasNoHouse: false, hasParcels: true,  taxRate: 0, eduRate: 0.0018, ruralRate: 0 }
+    farm:       { name: '농지',          hasArea: false, hasNoHouse: false, hasParcels: true,  taxRate: 0.023, eduRate: 0.0006, ruralRate: 0.002 }
 };
 
 // 요율 곱셈 부동소수점 오차를 피하려고 반올림 후 10원 미만 절사
@@ -90,12 +93,12 @@ function calcInherit(p) {
 
     const stamp = STAMP_FEE * parcels;
     const fee = calcLegalFee(p.price);
-    const vat = Math.round(fee * 0.1);
+    const vat = Math.floor((fee + EXTRA_VAT_BASE) / 100) * 10;   // 부가세 과세표준 = 법정수수료 + 제반실비, 10원 단위 절사
     const bond = calcBondShared(p.price, heirs, p.isMetro, p.bondDiscount);
 
     return {
         tax, edu, rural, stamp, fee, vat, taxRate, eduRate, ruralRate, parcels, heirs,
-        total: tax + edu + rural + stamp + fee + vat,   // 채권은 잔금일 별도 정산이라 제외
+        total: tax + edu + rural + stamp + fee + EXTRA_VAT_BASE + EXTRA_NO_VAT + vat,   // 채권은 잔금일 별도 정산이라 제외
         bond
     };
 }
@@ -147,8 +150,8 @@ function initPage() {
     function recalcOther() {
         if (!lastR || !lastP) return;
         const fee = Number(feeInput.value.replace(/[^\d]/g, '')) || 0;
-        const vat = Math.round(fee * 0.1);
-        const otherTotal = lastR.stamp + fee + vat;
+        const vat = Math.floor((fee + EXTRA_VAT_BASE) / 100) * 10;
+        const otherTotal = lastR.stamp + fee + EXTRA_VAT_BASE + EXTRA_NO_VAT + vat;
         const bondCost = lastP.type === 'farm' ? 0 : lastR.bond.cost;
         document.getElementById('vatAmount').textContent = `${fmt(vat)}원`;
         document.getElementById('otherTotal').textContent = `${fmt(otherTotal)}원`;
@@ -209,9 +212,11 @@ function initPage() {
 
         // 기타 비용
         document.getElementById('stampAmount').textContent = `${fmt(r.stamp)}원`;
+        document.getElementById('extraFeeAmount').textContent = `${fmt(EXTRA_VAT_BASE)}원`;
+        document.getElementById('certFeeAmount').textContent = `${fmt(EXTRA_NO_VAT)}원`;
         feeInput.value = fmt(r.fee);
         document.getElementById('vatAmount').textContent = `${fmt(r.vat)}원`;
-        const otherTotal = r.stamp + r.fee + r.vat;
+        const otherTotal = r.stamp + r.fee + EXTRA_VAT_BASE + EXTRA_NO_VAT + r.vat;
         document.getElementById('otherTotal').textContent = `${fmt(otherTotal)}원`;
 
         // 총 등기비용 (채권은 농지일 때만 별도 정산이라 제외)
@@ -228,7 +233,7 @@ function initPage() {
     copyBtn.addEventListener('click', () => {
         if (!lastR || !lastP) return;
         const fee = Number(feeInput.value.replace(/[^\d]/g, '')) || lastR.fee;
-        const vat = Math.round(fee * 0.1);
+        const vat = Math.floor((fee + EXTRA_VAT_BASE) / 100) * 10;
         const pct = v => `${+(v * 100).toFixed(2)}%`;
         const rows = [
             ['취득세', lastR.tax, `${pct(lastR.taxRate)} (과세표준 ${fmt(lastP.price)}원)`],
@@ -236,8 +241,10 @@ function initPage() {
         ];
         if (lastR.rural > 0) rows.push(['농어촌특별세', lastR.rural, pct(lastR.ruralRate)]);
         rows.push(['증지대', lastR.stamp, lastR.parcels > 1 ? `18,000원 x ${lastR.parcels}필지` : '']);
+        rows.push(['제반 실비', EXTRA_VAT_BASE, '채권매입매도신청·세금신고대행·원인증서작성·교통비 및 일당']);
         rows.push(['법정 수수료', fee, '']);
-        rows.push(['부가가치세', vat, '법정 수수료의 10%']);
+        rows.push(['부가가치세', vat, '(법정 수수료 + 제반 실비)의 10%, 10원 단위 절사']);
+        rows.push(['제증명료', EXTRA_NO_VAT, '']);
         const text = rows.map(([name, amount, note]) => `${name}\t${amount}\t${note}`).join('\n');
         navigator.clipboard.writeText(text).then(() => {
             copyBtn.textContent = '복사 완료!';

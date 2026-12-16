@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 법무통 상속등기 비용 계산기 (상속인 다수 지분 균등분할 지원, 아파트·주택·상가·농지·농지외) -->
+<!-- 법무월드 상속등기 비용 계산기 (상속인 다수 지분 균등분할 지원, 아파트·주택·상가·농지·농지외) -->
 <html lang="ko" data-theme="office-brown">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>상속등기 비용 계산기 (법무통)</title>
+    <title>상속등기 비용 계산기 (법무월드)</title>
     <link rel="stylesheet" href="design-system/themes/index.css">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -54,7 +54,7 @@
                     </select>
                 </div>
 
-                <p id="farmNote" class="hidden" style="margin-top: 12px; color: var(--warning-color);">농지는 법무통 계산기 표시값(취득세 0, 교육세 0.18%)을 그대로 따른 것이라 실제 세율과 다를 수 있습니다. 견적 전에 확인하세요.</p>
+                <p id="farmNote" class="hidden" style="margin-top: 12px; color: var(--warning-color);">농지는 자경농민 등 감면 특례가 적용될 수 있습니다. 해당 여부를 별도로 확인하세요.</p>
 
                 <div class="option-group" id="areaGroup" style="margin-top: 20px;">
                     <label class="ds-label">전용면적</label>
@@ -156,12 +156,20 @@
                             <span id="stampAmount">0원</span>
                         </div>
                         <div class="result-row">
+                            <span>제반 실비</span>
+                            <span id="extraFeeAmount">0원</span>
+                        </div>
+                        <div class="result-row">
                             <span>법정 수수료</span>
                             <span class="editable-fee-wrap"><input type="text" id="feeInput" class="fee-input" value="0">원</span>
                         </div>
                         <div class="result-row">
                             <span>부가가치세</span>
                             <span id="vatAmount">0원</span>
+                        </div>
+                        <div class="result-row">
+                            <span>제증명료</span>
+                            <span id="certFeeAmount">0원</span>
                         </div>
                     </div>
                 </div>

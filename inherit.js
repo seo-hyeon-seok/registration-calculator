@@ -13,7 +13,7 @@ const FEE_TIERS = [
     { upTo: Infinity, rate: 0.0004 }
 ];
 const BASE_FEE = 250000;
-const STAMP_FEE = 15000;   // 증지대 (이폼 1건)
+const STAMP_FEE = 18000;   // 증지대 (필지당, 이폼 1건). 법무통 계산기 표시값은 15,000이나 사용자 지정으로 18,000 적용 (2026-12-16)
 
 // 국민주택채권 무상취득 매입률 (천분율 → 소수). metro=특별·광역시, other=기타
 const BOND_FREE_TABLE = [
@@ -114,7 +114,7 @@ function buildRows(r, p) {
         ['지방교육세', r.edu, pct(r.eduRate)],
     ];
     if (r.rural > 0) rows.push(['농어촌특별세', r.rural, pct(r.ruralRate)]);
-    rows.push(['증지대', r.stamp, r.parcels > 1 ? `15,000원 x ${r.parcels}필지` : '']);
+    rows.push(['증지대', r.stamp, r.parcels > 1 ? `18,000원 x ${r.parcels}필지` : '']);
     rows.push(['법정 수수료', r.fee, '']);
     rows.push(['부가가치세', r.vat, '법정 수수료의 10%']);
     return rows;

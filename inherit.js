@@ -1,4 +1,4 @@
-// 법무통 상속등기 비용 계산 로직과 화면 제어 (취득자 1명, 아파트·주택·상가·농지·농지외)
+// 법무통 상속등기 비용 계산 로직과 화면 제어 (상속인 다수 지분 균등분할 지원, 아파트·주택·상가·농지·농지외)
 
 // ===== 법무통 수수료계산기(상속등기)에서 확인한 값 =====
 
@@ -47,6 +47,13 @@ function calcBond(price, isMetro, discountRatePercent) {
     return { rate, amount, cost };
 }
 
+// 상속인 다수(지분 균등분할): 1인분 가격으로 각자 채권을 계산해 절사한 뒤 합산
+// (법무월드 상속-공동주택 실측 확인: 2억/2인 분할 시 1억씩 누진표 적용 -> 8,400,000원이 아닌 5,600,000원)
+function calcBondShared(price, heirs, isMetro, discountRatePercent) {
+    const perHeir = calcBond(price / heirs, isMetro, discountRatePercent);
+    return { rate: perHeir.rate, amount: perHeir.amount * heirs, cost: perHeir.cost * heirs };
+}
+
 // 부동산 종류별 규칙 (법무통 수수료계산기 실측)
 // hasArea: 85㎡ 구분, hasNoHouse: 무주택 특례, hasParcels: 필지 수 입력, taxRate/eduRate/ruralAlways: 고정 요율
 const TYPE_RULES = {
@@ -64,11 +71,12 @@ function floorTen(price, rate) {
 
 /**
  * 상속등기 비용 계산
- * @param {{type:string, price:number, parcels:number, over85:boolean, noHouse:boolean, isMetro:boolean, bondDiscount:number}} p
+ * @param {{type:string, price:number, parcels:number, heirs:number, over85:boolean, noHouse:boolean, isMetro:boolean, bondDiscount:number}} p
  */
 function calcInherit(p) {
     const rule = TYPE_RULES[p.type || 'apt'];
     const parcels = rule.hasParcels ? (p.parcels || 1) : 1;
+    const heirs = p.heirs || 1;
 
     // 취득세: 무주택 특례 0.8%, 그 외 2.8% (농지는 법무통 표시대로 0)
     const taxRate = rule.taxRate !== undefined ? rule.taxRate : (rule.hasNoHouse && p.noHouse ? 0.008 : 0.028);
@@ -83,10 +91,10 @@ function calcInherit(p) {
     const stamp = STAMP_FEE * parcels;
     const fee = calcLegalFee(p.price);
     const vat = Math.round(fee * 0.1);
-    const bond = calcBond(p.price, p.isMetro, p.bondDiscount);
+    const bond = calcBondShared(p.price, heirs, p.isMetro, p.bondDiscount);
 
     return {
-        tax, edu, rural, stamp, fee, vat, taxRate, eduRate, ruralRate, parcels,
+        tax, edu, rural, stamp, fee, vat, taxRate, eduRate, ruralRate, parcels, heirs,
         total: tax + edu + rural + stamp + fee + vat,   // 채권은 잔금일 별도 정산이라 제외
         bond
     };
@@ -156,6 +164,7 @@ function initPage() {
         const p = {
             type: typeOf(),
             parcels: Number(document.getElementById('parcels').value),
+            heirs: Number(document.getElementById('heirs').value),
             price,
             over85: document.querySelector('input[name=area]:checked').value === 'over',
             noHouse: document.querySelector('input[name=house]:checked').value === 'none',
@@ -170,10 +179,11 @@ function initPage() {
                 `<tr><td>${name}</td><td class="num">${fmt(amount)}원</td><td>${note}</td></tr>`)
             .join('');
         document.getElementById('total').textContent = `${fmt(r.total)}원`;
+        const heirNote = p.heirs > 1 ? ` (상속인 ${p.heirs}명 균등분할, 1인당 ${fmt(p.price / p.heirs)}원 기준 누진표 적용)` : '';
         document.getElementById('bondInfo').textContent = p.type === 'farm'
             ? '농지는 채권 매입 여부를 별도로 확인하세요'
             : r.bond.amount > 0
-            ? `채권 매입액 ${fmt(r.bond.amount)}원 (매입률 ${(r.bond.rate * 100).toFixed(1)}%) → 할인율 ${p.bondDiscount}% 적용 부담액 ${fmt(r.bond.cost)}원`
+            ? `채권 매입액 ${fmt(r.bond.amount)}원 (매입률 ${(r.bond.rate * 100).toFixed(1)}%) → 할인율 ${p.bondDiscount}% 적용 부담액 ${fmt(r.bond.cost)}원${heirNote}`
             : '채권 매입 대상 아님 (1천만 원 미만)';
         resultBox.classList.remove('hidden');
     });

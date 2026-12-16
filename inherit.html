@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 법무통 상속등기 비용 계산기 (취득자 1명, 아파트·주택·상가·농지·농지외) -->
+<!-- 법무통 상속등기 비용 계산기 (상속인 다수 지분 균등분할 지원, 아파트·주택·상가·농지·농지외) -->
 <html lang="ko" data-theme="office-brown">
 <head>
     <meta charset="UTF-8">
@@ -14,7 +14,7 @@
             <div class="header-title">
                 <div class="header-text">
                     <h1 class="ds-h1">상속등기 비용 계산기</h1>
-                    <p class="subtitle">법무통 견적서에 바로 옮겨 적는 상속등기 비용 (취득자 1명)</p>
+                    <p class="subtitle">법무통 견적서에 바로 옮겨 적는 상속등기 비용</p>
                 </div>
             </div>
         </header>
@@ -65,6 +65,14 @@
                         <label class="radio-label"><input type="radio" name="house" value="one" checked><span>해당 없음 (2.8%)</span></label>
                         <label class="radio-label"><input type="radio" name="house" value="none"><span>무주택 특례 (0.8%)</span></label>
                     </div>
+                </div>
+
+                <div class="option-group" style="margin-top: 20px;">
+                    <label class="ds-label" for="heirs">상속인 수 (지분 균등분할, 채권 참고용)</label>
+                    <select class="ds-input" id="heirs">
+                        <option value="1">1명</option><option value="2">2명</option>
+                        <option value="3">3명</option><option value="4">4명</option>
+                    </select>
                 </div>
 
                 <div class="option-group" style="margin-top: 20px;">

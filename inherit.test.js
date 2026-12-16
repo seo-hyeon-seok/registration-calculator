@@ -52,4 +52,14 @@ r = calcInherit({ ...base, type: 'farm', price: 2e8, parcels: 3 });   // 사이�
 assert.strictEqual(r.total, 834000);
 r = calcInherit({ ...base, type: 'farm', price: 5e8 });   // 사이트 1,619,000
 assert.strictEqual(r.total, 1619000);
+
+// 상속인 다수 (법무월드 상속-공동주택 실측, 2026-12-16, 2억/서울/할인율 13.16641%)
+// 1명: 채권 매입 8,400,000 / 부담액 1,105,978. 세금·증지대·보수는 상속인 수와 무관(법무월드에서 2명으로 바꿔도 불변 확인).
+r = calcInherit({ ...base, price: 2e8, bondDiscount: 13.16641 });
+assert.deepStrictEqual([r.tax, r.edu, r.rural, r.stamp, r.fee, r.bond.amount, r.bond.cost], [5600000, 320000, 0, 15000, 390000, 8400000, 1105978]);
+// 2명 균등분할: 1인당 1억(5천만~1.5억 구간 2.8%)씩 누진표 적용 -> 매입 5,600,000 / 부담액 737,318 (세금·증지대·보수는 1명과 동일)
+r = calcInherit({ ...base, price: 2e8, bondDiscount: 13.16641, heirs: 2 });
+assert.deepStrictEqual([r.tax, r.edu, r.rural, r.stamp, r.fee], [5600000, 320000, 0, 15000, 390000]);
+assert.deepStrictEqual([r.bond.amount, r.bond.cost], [5600000, 737318]);
+
 console.log('모든 테스트 통과');

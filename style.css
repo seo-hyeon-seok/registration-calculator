@@ -376,6 +376,13 @@ body {
     color: var(--hover-fg);
 }
 
+/* 상속등기 ↔ 이전등기 페이지 이동 버튼: 마우스를 올리면 초록색 */
+.page-nav-btn:hover:not(:disabled) {
+    background: #16a34a;
+    border-color: #16a34a;
+    color: #ffffff;
+}
+
 .ds-btn-primary {
     transition: background-color var(--dur-premium) var(--ease-premium), color var(--dur-premium) var(--ease-premium), padding var(--dur-base) var(--ease-bounce), transform var(--dur-base) var(--ease-bounce);
 }

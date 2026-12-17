@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- 법무월드 상속등기 비용 계산기 (상속인 다수 지분 균등분할 지원, 아파트·주택·상가·농지·농지외) -->
+<!-- 상속등기 비용 계산기 (상속인 다수 지분 균등분할 지원, 아파트·주택·상가·농지·농지외) -->
 <html lang="ko" data-theme="office-brown">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>상속등기 비용 계산기 (법무월드)</title>
+    <title>상속등기 비용 계산기</title>
     <link rel="stylesheet" href="design-system/themes/index.css">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -15,7 +15,7 @@
                 <div class="header-anim" id="headerAnim" aria-hidden="true"></div>
                 <div class="header-text">
                     <h1 class="ds-h1">상속등기 비용 계산기</h1>
-                    <p class="subtitle" style="padding-left: var(--space-4);">취득세, 국민주택채권, 법정 수수료까지 한방에 ~~~</p>
+                    <p class="subtitle" style="padding-left: var(--space-4);">취득세, 국민주택채권, 법무사 보수까지 한방에 ~~~</p>
                 </div>
             </div>
         </header>
@@ -151,27 +151,13 @@
                         <span class="result-total" id="otherTotal">0원</span>
                     </div>
                     <div class="result-details">
-                        <div class="result-row" id="stampRow">
-                            <span>증지대</span>
-                            <span id="stampAmount">0원</span>
-                        </div>
-                        <div class="result-row">
-                            <span>제반 실비</span>
-                            <span id="extraFeeAmount">0원</span>
-                        </div>
-                        <div class="result-row">
-                            <span>법정 수수료</span>
-                            <span class="editable-fee-wrap"><input type="text" id="feeInput" class="fee-input" value="0">원</span>
-                        </div>
+                        <div id="otherRows"></div>
                         <div class="result-row">
                             <span>부가가치세</span>
                             <span id="vatAmount">0원</span>
                         </div>
-                        <div class="result-row">
-                            <span>제증명료</span>
-                            <span id="certFeeAmount">0원</span>
-                        </div>
                     </div>
+                    <button type="button" class="ds-btn ds-btn-secondary ds-btn-sm" id="addItemBtn" style="margin-top: 12px;">+ 항목 추가</button>
                 </div>
 
                 <!-- 총 비용 -->

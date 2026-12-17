@@ -795,3 +795,59 @@ footer img {
 .apt-lookup-msg.ok {
     color: var(--success);
 }
+
+/* 직접 추가하는 비용 항목 줄 (상속등기 계산기) */
+.item-left {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.item-name {
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-1) var(--space-2);
+    background: var(--field-bg);
+    border: 1px solid var(--field-border);
+    border-radius: var(--radius-sm);
+    outline: none;
+    font-family: inherit;
+    font-size: var(--text-sm);
+    color: var(--fg);
+}
+
+.item-name:focus {
+    background: var(--surface);
+    border-color: var(--select-border);
+    box-shadow: 0 0 0 3px var(--field-ring);
+}
+
+.item-vat-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.item-remove {
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 1.25rem;
+    line-height: 1;
+    color: var(--fg-muted);
+    cursor: pointer;
+}
+
+.item-remove:hover,
+.item-remove:focus-visible {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+

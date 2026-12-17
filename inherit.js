@@ -204,9 +204,10 @@ function initPage() {
     // 직접 추가하는 항목 (이름·금액·부가세 여부)
     document.getElementById('addItemBtn').addEventListener('click', () => {
         const row = addRow(
-            `<span><input type="text" class="ds-input item-name" placeholder="항목명" style="width: 9em;">
-             <label><input type="checkbox" class="item-vat"> 부가세</label>
-             <button type="button" class="ds-btn ds-btn-secondary ds-btn-sm item-remove">삭제</button></span>${amountHtml(0)}`);
+            `<span class="item-left">
+             <input type="text" class="item-name" placeholder="항목명" aria-label="항목명">
+             <label class="item-vat-label"><input type="checkbox" class="item-vat">부가세</label>
+             <button type="button" class="item-remove" aria-label="항목 삭제" title="삭제">×</button></span>${amountHtml(0)}`);
         row.querySelector('.item-name').focus();
     });
 

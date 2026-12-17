@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         법무통 견적서 자동채움
 // @namespace    https://seo-hyeon-seok.github.io/registration-calculator/
-// @version      1.4
+// @version      1.5
 // @description  등기비용 계산기의 "법무통용 복사" 클립보드 값을 법무통 견적서 입력폼에 자동으로 채워줍니다 (채권은 시가표준액이 조회된 경우에만 채움, 제출은 직접)
 // @match        https://www.bmtong.co.kr/partner/estimates/*
 // @match        https://bmtong.co.kr/partner/estimates/*
@@ -36,6 +36,44 @@ https://registry-form-ten.vercel.app/
 ■ 문의
 홈페이지: https://choilaw.netlify.app/
 전화: 010-3971-7708`;
+    }
+
+    // 상속 고객 메모. 클립보드 11번째 값이 '상속'일 때 사용 (12번째 부동산 종류, 13번째 상속개시일)
+    function buildInheritMemoText(name, type, deathDate) {
+        const greeting = name ? `${name}님, 안녕하세요. 광명 최병섭 법무사 사무실입니다.` : '안녕하세요, 광명 최병섭 법무사 사무실입니다.';
+        const first = (type === 'apt' || type === 'house')
+            ? '① 감면 대상 여부 – 상속받는 분이 무주택이면 취득세가 크게 줄 수 있습니다.'
+            : '① 부동산 현황 – 용도와 필지에 따라 세금이 달라질 수 있습니다.';
+        // 신고기한: 상속개시일이 속한 달의 말일부터 6개월
+        let deadline = '취득세는 사망일이 속한 달의 말일부터 6개월 안에\n신고·납부해야 합니다.';
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(deathDate || '');
+        if (m) {
+            const d = new Date(Number(m[1]), Number(m[2]) + 6, 0);
+            deadline = `상속개시일이 ${m[1]}.${m[2]}.${m[3]}이므로\n취득세 신고·납부 기한은 ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일입니다.`;
+        }
+        return `${greeting}
+삼가 고인의 명복을 빕니다.
+
+보내드린 금액은 알려주신 공시지가를 기준으로 한 「기본 견적」입니다.
+상속은 가족관계와 분할 방법에 따라 세금과 서류가 달라져,
+통화로 몇 가지만 확인하면 정확한 금액을 안내해 드릴 수 있습니다.
+
+■ 전화 주시면 바로 확인해 드립니다 (5분 정도)
+${first}
+② 상속인이 몇 분이고, 어떻게 나누실지
+③ 준비하실 서류와 사무실에서 대신 발급해 드리는 서류
+
+■ 꼭 기억하실 날짜
+${deadline}
+기한이 지나면 가산세가 붙습니다.
+
+■ 상담 전화  010-3971-7708
+아직 맡길지 정하지 않으셨어도 괜찮습니다.
+궁금한 것부터 편하게 물어보세요.
+통화가 어려우시면 "상속 상담"이라고 문자 남겨 주세요.
+
+· 국민주택채권은 접수일 시세에 따라 금액이 달라질 수 있습니다.
+· 저희 사무실 후기는 법무통에서 확인하실 수 있습니다.`;
     }
 
     function setReactInputValue(input, value) {
@@ -93,7 +131,10 @@ https://registry-form-ten.vercel.app/
             if (memoTextarea) {
                 const clientName = (values[7] || '').trim();
                 const rateNote = (values[8] || '').trim();
-                setReactInputValue(memoTextarea, buildMemoText(clientName, rateNote));
+                const memo = values[10] === '상속'
+                    ? buildInheritMemoText(clientName, values[11], values[12])
+                    : buildMemoText(clientName, rateNote);
+                setReactInputValue(memoTextarea, memo);
             }
 
             let msg = `${filled}개 항목을 채웠습니다.${bondNote}\n금액을 확인한 뒤 직접 제출해주세요.`;

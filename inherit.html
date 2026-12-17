@@ -29,6 +29,21 @@
                 <h2 class="ds-h4">1. 상속 정보</h2>
 
                 <div class="option-group">
+                    <label class="ds-label" for="clientName">고객 이름</label>
+                    <input type="text" class="ds-input" id="clientName" placeholder="예: 홍길동">
+                </div>
+
+                <div class="option-group" style="margin-top: 20px;">
+                    <label class="ds-label" for="address">부동산 주소</label>
+                    <input type="text" class="ds-input" id="address" placeholder="예: 서울시 영등포구 시흥대로 589-8 201동 807호">
+                </div>
+
+                <div class="option-group" style="margin-top: 20px; margin-bottom: 20px;">
+                    <label class="ds-label" for="deathDate">상속개시일 (모르면 비워 두세요)</label>
+                    <input type="date" class="ds-input" id="deathDate">
+                </div>
+
+                <div class="option-group">
                     <label class="ds-label">부동산 종류</label>
                     <div class="radio-group">
                         <label class="radio-label"><input type="radio" name="type" value="apt" checked><span>아파트</span></label>
@@ -183,7 +198,9 @@
                 </div>
 
                 <div class="copy-buttons">
-                    <button class="copy-btn ds-btn ds-btn-secondary ds-btn-sm" id="copyBtn">견적서 줄 복사</button>
+                    <button class="copy-btn ds-btn ds-btn-secondary ds-btn-sm" id="copyAllBtn">전체 결과 복사</button>
+                    <button class="copy-btn ds-btn ds-btn-secondary ds-btn-sm" id="copyForBubtongBtn">법무통용 복사</button>
+                    <button class="copy-btn ds-btn ds-btn-secondary ds-btn-sm" id="printReceiptBtn">영수증 출력</button>
                 </div>
             </section>
         </main>

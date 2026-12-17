@@ -119,10 +119,142 @@ function calcInherit(p) {
     };
 }
 
+// 법무통 자동채움 스크립트가 읽는 값. 앞 10칸은 이전등기 "법무통용 복사"와 같은 순서
+// [취득세, 교육세, 농특세, 인지대, 증지대, 보수료, 부가세, 이름, 적용세율, 채권부담액, '상속', 부동산종류, 상속개시일]
+function bubtongValues(r, items, info) {
+    const stamp = items.filter(i => i.key === 'stamp').reduce((sum, i) => sum + i.amount, 0);
+    const fees = items.filter(i => i.key !== 'stamp').reduce((sum, i) => sum + i.amount, 0);
+    return [
+        r.tax, r.edu, r.rural, 0, stamp, fees, calcOther(items).vat,
+        info.clientName, '', info.bondCost > 0 ? info.bondCost : '',
+        '상속', info.type, info.deathDate
+    ];
+}
+
 // ===== 화면 =====
 
 function fmt(n) {
     return Number(n).toLocaleString('ko-KR');
+}
+
+// 견적서(영수증) 새 창 HTML. 이전등기 견적서와 같은 모양
+function receiptHtml(r, p, v) {
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const row = (label, amount) => `<tr><td class="label">${label}</td><td class="right">${fmt(amount)}원</td></tr>`;
+    const subtotal = (label, amount) => `<tr class="subtotal"><td>${label}</td><td class="right">${fmt(amount)}원</td></tr>`;
+    const today = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+    const bondBlock = p.type === 'farm'
+        ? '<tr><td class="label">국민주택채권</td><td class="right">별도 확인</td></tr>'
+        : row('채권매입액', r.bond.amount) + subtotal(`실부담액 (할인매도) ${p.bondDiscount}%`, v.bondCost);
+
+    return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>상속등기 비용 견적서</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"><\/script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  body { font-family:'Pretendard', -apple-system, sans-serif; color:#2c2416; background:#fff; padding:15mm 0 8mm; font-size:13px; line-height:1.5; }
+  .page { max-width:130mm; margin:0 auto; }
+  h1 { text-align:center; font-size:23px; font-weight:900; letter-spacing:2px; color:#3d3229; padding-bottom:3mm; border-bottom:2px solid #3d3229; margin-bottom:3mm; }
+  .date { text-align:center; font-size:12px; color:#8b7355; margin-bottom:3mm; }
+  table { width:100%; border-collapse:collapse; margin-bottom:3mm; }
+  .info-table td { padding:3px 6px; border:1px solid #d0c4b0; }
+  .info-table td.label { background:#f5f0e8; color:#6b5d4d; font-weight:600; width:18%; text-align:center; }
+  .section-title { background:#3d3229; color:#fff; padding:7px 8px; font-weight:600; border-radius:3px 3px 0 0; }
+  .detail-table { border:1px solid #e0d6c8; border-top:none; }
+  .detail-table td { padding:4px 8px; border-bottom:1px solid #e0d6c8; }
+  .detail-table tr.subtotal td { background:#faf7f2; font-weight:600; }
+  .detail-table td.right { text-align:right; }
+  .detail-table td.label { color:#6b5d4d; }
+  .total-bar { background:#3d3229; color:#fff; border-radius:4px; padding:6px 10px; display:flex; justify-content:space-between; align-items:center; margin-bottom:2mm; }
+  .total-bar .amount { color:#f5c842; font-size:17px; font-weight:700; }
+  .summary { display:flex; font-size:12px; color:#6b5d4d; border:1px solid #e0d6c8; border-radius:3px; margin-bottom:3mm; }
+  .summary div { flex:1; padding:3px 6px; text-align:center; border-right:1px solid #e0d6c8; }
+  .summary div:last-child { border-right:none; }
+  .summary .val { font-weight:600; color:#3d3229; font-size:13px; }
+  .disclaimer { margin-top:3mm; padding:3px 6px; background:#f5f0e8; border-left:3px solid #8b7355; font-size:11px; color:#8b7355; }
+  .toolbar { position:fixed; top:0; left:0; right:0; background:#3d3229; padding:10px 20px; display:flex; gap:10px; justify-content:flex-end; }
+  .toolbar button { padding:8px 18px; border:none; border-radius:6px; font-size:13px; cursor:pointer; font-family:inherit; font-weight:600; }
+  .btn-image { background:#a08060; color:#fff; }
+  .btn-pdf { background:#f5c842; color:#3d3229; }
+  .btn-close { background:transparent; color:#f5f0e8; border:1px solid rgba(255,255,255,0.4) !important; }
+  @media print { .toolbar { display:none; } @page { margin:0; } }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <button class="btn-image" onclick="saveImage()">이미지 저장</button>
+  <button class="btn-pdf" onclick="window.print()">PDF 저장 / 인쇄</button>
+  <button class="btn-close" onclick="window.close()">✕ 닫기</button>
+</div>
+<div style="height:50px;"></div>
+<div class="page" id="receipt-page">
+  <h1>상속등기 비용 견적서</h1>
+  <div class="date">${today}</div>
+  <table class="info-table">
+    <tr>
+      <td class="label">고객명</td><td>${esc(v.clientName || '-')}</td>
+      <td class="label">사건명</td><td>소유권이전(상속)</td>
+    </tr>
+    <tr>
+      <td class="label">공시지가</td><td><strong>${fmt(p.price)}원</strong></td>
+      <td class="label">상속개시일</td><td>${esc(v.deathDate || '-')}</td>
+    </tr>
+    <tr><td class="label">주소</td><td colspan="3">${esc(v.address || '-')}</td></tr>
+  </table>
+
+  <div class="section-title">취득세 관련</div>
+  <table class="detail-table">
+    ${row(`취득세 (${+(r.taxRate * 100).toFixed(2)}%)`, r.tax)}
+    ${row('지방교육세', r.edu)}
+    ${r.rural > 0 ? row('농어촌특별세', r.rural) : ''}
+    ${subtotal('소계', v.taxTotal)}
+  </table>
+
+  <div class="section-title">국민주택채권</div>
+  <table class="detail-table">${bondBlock}</table>
+
+  <div class="section-title">보수료 및 기타비용</div>
+  <table class="detail-table">
+    ${v.items.filter(i => i.amount > 0).map(i => row(esc(i.name), i.amount)).join('')}
+    ${row('부가가치세', v.other.vat)}
+    ${subtotal('소계', v.other.total)}
+  </table>
+
+  <div class="total-bar"><span>총 등기비용</span><span class="amount">${fmt(v.grandTotal)}원</span></div>
+  <div class="summary">
+    <div>취득세 관련<br><span class="val">${fmt(v.taxTotal)}원</span></div>
+    <div>채권 실부담금<br><span class="val">${fmt(v.bondCost)}원</span></div>
+    <div>보수료 및 기타<br><span class="val">${fmt(v.other.total)}원</span></div>
+  </div>
+  <div class="disclaimer">※ 본 견적서는 예상 금액이며 국민주택채권은 등기 당일 시세로 변동 됩니다.</div>
+</div>
+<script>
+function saveImage() {
+  var btn = document.querySelector('.btn-image');
+  btn.textContent = '저장 중...';
+  btn.disabled = true;
+  html2canvas(document.getElementById('receipt-page'), { scale: 2, backgroundColor: '#ffffff' }).then(function (canvas) {
+    var out = document.createElement('canvas');
+    out.width = canvas.width + 80;
+    out.height = canvas.height + 80;
+    var ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(canvas, 40, 40);
+    var a = document.createElement('a');
+    a.download = '상속등기비용견적서.png';
+    a.href = out.toDataURL('image/png');
+    a.click();
+    btn.textContent = '이미지 저장';
+    btn.disabled = false;
+  });
+}
+<\/script>
+</body>
+</html>`;
 }
 
 function initPage() {
@@ -131,7 +263,6 @@ function initPage() {
     const calcBtn = document.getElementById('calcBtn');
     const resultBox = document.getElementById('result');
     const otherRows = document.getElementById('otherRows');
-    const copyBtn = document.getElementById('copyBtn');
     let lastR = null;
     let lastP = null;
 
@@ -170,7 +301,8 @@ function initPage() {
             const nameInput = row.querySelector('.item-name');
             const vatCheck = row.querySelector('.item-vat');
             return {
-                name: nameInput ? nameInput.value.trim() || '추가 항목' : row.dataset.name,
+                key: row.dataset.key || '',
+                name: nameInput ? nameInput.value.replace(/\s+/g, ' ').trim() || '추가 항목' : row.dataset.name,
                 amount: toNumber(row.querySelector('.fee-input').value),
                 vat: vatCheck ? vatCheck.checked : row.dataset.vat === 'true'
             };
@@ -273,7 +405,7 @@ function initPage() {
         // 기타 비용 (직접 추가한 항목은 다시 계산해도 유지)
         const added = [...otherRows.querySelectorAll('.other-row')].filter(row => row.querySelector('.item-name'));
         otherRows.innerHTML = '';
-        r.items.forEach(item => addRow(`<span>${item.name}</span>${amountHtml(item.amount)}`, { name: item.name, vat: item.vat }));
+        r.items.forEach(item => addRow(`<span>${item.name}</span>${amountHtml(item.amount)}`, { key: item.key, name: item.name, vat: item.vat }));
         added.forEach(row => otherRows.appendChild(row));
 
         // 총 등기비용 (채권은 농지일 때만 별도 정산이라 제외)
@@ -284,27 +416,75 @@ function initPage() {
         resultBox.classList.remove('hidden');
     });
 
-    // 견적서에 붙여넣기 쉬운 탭 구분 텍스트로 복사 (수정·추가한 금액 기준, 0원 줄 제외)
-    copyBtn.addEventListener('click', () => {
-        if (!lastR || !lastP) return;
-        const pct = v => `${+(v * 100).toFixed(2)}%`;
+    // 화면에 보이는 값(수정·추가 반영)을 모음
+    function snapshot() {
         const items = readItems();
-        const rows = [
-            ['취득세', lastR.tax, `${pct(lastR.taxRate)} (과세표준 ${fmt(lastP.price)}원)`],
-            ['지방교육세', lastR.edu, pct(lastR.eduRate)]
-        ];
-        if (lastR.rural > 0) rows.push(['농어촌특별세', lastR.rural, pct(lastR.ruralRate)]);
-        items.filter(i => i.amount > 0).forEach(i => rows.push([i.name, i.amount, '']));
-        rows.push(['부가가치세', calcOther(items).vat, '보수액의 10%']);
-        const text = rows.map(([name, amount, note]) => `${name}\t${amount}\t${note}`).join('\n');
+        const other = calcOther(items);
+        const taxTotal = lastR.tax + lastR.edu + lastR.rural;
+        const bondCost = lastP.type === 'farm' ? 0 : lastR.bond.cost;
+        return {
+            items, other, taxTotal, bondCost,
+            grandTotal: taxTotal + bondCost + other.total,
+            clientName: document.getElementById('clientName').value.replace(/\s+/g, ' ').trim(),
+            address: document.getElementById('address').value.trim(),
+            deathDate: document.getElementById('deathDate').value,
+            type: lastP.type
+        };
+    }
+
+    const pct = v => `${+(v * 100).toFixed(2)}%`;
+
+    function copyText(button, label, text) {
         navigator.clipboard.writeText(text).then(() => {
-            copyBtn.textContent = '복사 완료!';
-            copyBtn.classList.add('copied');
+            button.textContent = '복사 완료!';
+            button.classList.add('copied');
             setTimeout(() => {
-                copyBtn.textContent = '견적서 줄 복사';
-                copyBtn.classList.remove('copied');
+                button.textContent = label;
+                button.classList.remove('copied');
             }, 2000);
         });
+    }
+
+    const copyAllBtn = document.getElementById('copyAllBtn');
+    copyAllBtn.addEventListener('click', () => {
+        if (!lastR) return;
+        const v = snapshot();
+        const lines = [
+            '[상속등기 비용 견적]',
+            '',
+            `취득세(${pct(lastR.taxRate)}): ${fmt(lastR.tax)}원`,
+            `지방교육세: ${fmt(lastR.edu)}원`,
+            `농어촌특별세: ${fmt(lastR.rural)}원`,
+            `소계: ${fmt(v.taxTotal)}원`,
+            '',
+            lastP.type === 'farm' ? '국민주택채권: 별도 확인' : `국민주택채권 매입액: ${fmt(lastR.bond.amount)}원\n채권 할인부담금: ${fmt(v.bondCost)}원`,
+            '',
+            ...v.items.filter(i => i.amount > 0).map(i => `${i.name}: ${fmt(i.amount)}원`),
+            `부가가치세: ${fmt(v.other.vat)}원`,
+            '',
+            `총 등기비용: ${fmt(v.grandTotal)}원`
+        ];
+        copyText(copyAllBtn, '전체 결과 복사', lines.join('\n'));
+    });
+
+    const bubtongBtn = document.getElementById('copyForBubtongBtn');
+    bubtongBtn.addEventListener('click', () => {
+        if (!lastR) return;
+        const v = snapshot();
+        copyText(bubtongBtn, '법무통용 복사', bubtongValues(lastR, v.items, v).join('\t'));
+    });
+
+    // 영수증 출력 (새 창 인쇄)
+    document.getElementById('printReceiptBtn').addEventListener('click', () => {
+        if (!lastR) return;
+        const win = window.open('', '_blank');
+        if (!win) {
+            alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.');
+            return;
+        }
+        win.document.write(receiptHtml(lastR, lastP, snapshot()));
+        win.document.close();
+        win.focus();
     });
 }
 
@@ -312,5 +492,5 @@ if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', initPage);
 }
 if (typeof module !== 'undefined') {
-    module.exports = { calcLegalFee, calcBond, calcOther, calcInherit };
+    module.exports = { calcLegalFee, calcBond, calcOther, calcInherit, bubtongValues, receiptHtml };
 }

@@ -274,6 +274,9 @@ function initPage() {
         document.getElementById('houseGroup').classList.toggle('hidden', !rule.hasNoHouse);
         document.getElementById('parcelGroup').classList.toggle('hidden', !rule.hasParcels);
         document.getElementById('farmNote').classList.toggle('hidden', typeOf() !== 'farm');
+        // 공시가격 자동 조회는 아파트·주택만 지원 (상가·농지·농지외 토지는 건물/토지 분리 입력이 필요해 범위 밖)
+        const isApt = typeOf() === 'apt' || typeOf() === 'house';
+        document.getElementById('aptLookup').classList.toggle('hidden', !isApt || !window.VWORLD_KEY);
     }
     document.querySelectorAll('input[name=type]').forEach(el => el.addEventListener('change', updateVisibility));
     updateVisibility();
@@ -284,14 +287,171 @@ function initPage() {
         priceInput.value = digits ? fmt(digits) : '';
     });
 
-    // 오늘의 채권할인율 자동 입력 (기존 bond_rate.json 재사용)
-    fetch('bond_rate.json')
+    // 오늘의 채권할인율 자동 입력 (기존 bond_rate.json 재사용). URL 파라미터 자동채움이 계산 전에 기다린다
+    const bondRateReady = fetch('bond_rate.json')
         .then(res => res.json())
         .then(d => {
             bondRateInput.value = d.rate;
             bondRateInput.placeholder = `${d.date} 기준`;
         })
         .catch(() => { /* 직접 입력 가능하므로 무시 */ });
+
+    // ===== 아파트·주택 공시가격 조회 (브이월드 공동주택가격, calculator.js와 동일한 JSONP 방식) =====
+    const VWORLD_DOMAIN = 'seo-hyeon-seok.github.io';
+    const addressInput = document.getElementById('address');
+    const aptLookupBtn = document.getElementById('aptLookupBtn');
+    const aptLookupMsg = document.getElementById('aptLookupMsg');
+
+    function vworldJsonp(url) {
+        return new Promise((resolve, reject) => {
+            const cb = 'vwCb' + Date.now() + Math.floor(Math.random() * 1000000);
+            const script = document.createElement('script');
+            const cleanup = () => { clearTimeout(timer); delete window[cb]; script.remove(); };
+            const timer = setTimeout(() => { cleanup(); reject(new Error('응답 시간이 초과되었습니다.')); }, 15000);
+            window[cb] = data => { cleanup(); resolve(data); };
+            script.onerror = () => { cleanup(); reject(new Error('조회 서비스에 연결하지 못했습니다.')); };
+            script.src = url + '&callback=' + cb;
+            document.head.appendChild(script);
+        });
+    }
+
+    // 지번주소 → PNU(필지고유번호). 도로명주소면 지번주소로 한 번 바꿔서 다시 찾는다
+    async function findPnu(address, key) {
+        const search = async (query, category) => {
+            const data = await vworldJsonp('https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326&size=1&page=1&type=address&format=json'
+                + '&category=' + category + '&query=' + encodeURIComponent(query) + '&key=' + key);
+            const res = data.response;
+            return res && res.status === 'OK' ? res.result.items[0] : null;
+        };
+        const parcel = await search(address, 'parcel');
+        if (parcel) return parcel.id;
+        const road = await search(address, 'road');
+        if (road && /^\d{19}$/.test(road.id)) return road.id;
+        if (road && road.address && road.address.parcel) {
+            const again = await search(road.address.parcel, 'parcel');
+            if (again) return again.id;
+        }
+        return null;
+    }
+
+    // 공시가격은 4월 말에 공시되므로 올해 → 전년 순서로 찾는다
+    async function fetchAptPrices(pnu, dong, ho, key) {
+        const thisYear = new Date().getFullYear();
+        const dongNames = dong ? [dong, dong + '동'] : [''];
+        for (const year of [thisYear, thisYear - 1]) {
+            for (const dongName of dongNames) {
+                const url = 'https://api.vworld.kr/ned/data/getApartHousingPriceAttr?format=json&numOfRows=100&pageNo=1'
+                    + '&key=' + key + '&domain=' + VWORLD_DOMAIN + '&pnu=' + pnu + '&stdrYear=' + year
+                    + (dongName ? '&dongNm=' + encodeURIComponent(dongName) : '') + '&hoNm=' + encodeURIComponent(ho);
+                const data = await vworldJsonp(url);
+                const res = data.apartHousingPrices;
+                if (res && Array.isArray(res.field) && res.field.length) return res.field;
+                if (res && res.resultCode === 'INCORRECT_KEY') throw new Error('인증키 정보가 올바르지 않습니다.');
+            }
+        }
+        return [];
+    }
+
+    function showAptMsg(text, type) {
+        aptLookupMsg.textContent = text;
+        aptLookupMsg.classList.toggle('error', type === 'error');
+        aptLookupMsg.classList.toggle('ok', type === 'ok');
+    }
+
+    // 공시가격을 조회해 공시지가 칸을 채운다. 성공하면 true (addressOverride: URL 파라미터 자동채움이 주소를 따로 넘길 때)
+    async function runAptLookup(addressOverride) {
+        const key = window.VWORLD_KEY;
+        if (!key) { showAptMsg('조회 인증키가 설정되지 않았습니다. (vworld-config.js)', 'error'); return false; }
+
+        const address = (addressOverride || addressInput.value.replace(/\s*\(.*\)\s*$/, '')).trim();
+        const dong = document.getElementById('aptDong').value.trim().replace(/동$/, '');
+        const ho = document.getElementById('aptHo').value.trim().replace(/호$/, '');
+        if (!address) { showAptMsg('부동산 주소를 먼저 입력해 주세요.', 'error'); return false; }
+        if (!ho) { showAptMsg('호수를 입력해 주세요.', 'error'); return false; }
+
+        aptLookupBtn.disabled = true;
+        showAptMsg('공시가격을 조회하는 중입니다...');
+        try {
+            const pnu = await findPnu(address, key);
+            if (!pnu) { showAptMsg('주소를 찾지 못했습니다.', 'error'); return false; }
+
+            const rows = await fetchAptPrices(pnu, dong, ho, key);
+            if (!rows.length) { showAptMsg('해당 동·호의 공시가격을 찾지 못했습니다. 동·호를 확인해 주세요.', 'error'); return false; }
+
+            const units = new Map(rows.map(r => [r.dongNm + '|' + r.hoNm, r]));
+            if (units.size > 1) { showAptMsg('같은 호가 여러 동에 있습니다. 동도 입력해 주세요.', 'error'); return false; }
+
+            const unit = units.values().next().value;
+            priceInput.value = fmt(Number(unit.pblntfPc));
+            showAptMsg(unit.aphusNm + ' ' + (unit.dongNm ? unit.dongNm.replace(/동$/, '') + '동 ' : '') + unit.hoNm + '호 · 전용 ' + unit.prvuseAr + '㎡ · '
+                + unit.stdrYear + '년 공시가격을 조회했습니다.', 'ok');
+            return true;
+        } catch (e) {
+            showAptMsg('조회에 실패했습니다. ' + e.message, 'error');
+            return false;
+        } finally {
+            aptLookupBtn.disabled = false;
+        }
+    }
+
+    aptLookupBtn.addEventListener('click', () => runAptLookup());
+
+    // URL 쿼리파라미터 자동채움 (법무통_견적자동화 calc.py 연동용). address 파라미터가 있을 때만 동작
+    async function applyUrlParams() {
+        const params = new URLSearchParams(window.location.search);
+        if (!params.has('address')) return;
+
+        const type = params.get('type');
+        if (type && TYPE_RULES[type]) {
+            const typeRadio = document.querySelector(`input[name=type][value="${type}"]`);
+            if (typeRadio) { typeRadio.checked = true; updateVisibility(); }
+        }
+
+        const clientNameInput = document.getElementById('clientName');
+        if (clientNameInput && params.get('clientName')) clientNameInput.value = params.get('clientName');
+
+        if (params.get('deathDate')) document.getElementById('deathDate').value = params.get('deathDate');
+        if (params.get('parcels')) document.getElementById('parcels').value = params.get('parcels');
+        if (params.get('heirs')) document.getElementById('heirs').value = params.get('heirs');
+        if (params.has('over85')) {
+            const radio = document.querySelector(`input[name=area][value="${params.get('over85') === '1' ? 'over' : 'under'}"]`);
+            if (radio) radio.checked = true;
+        }
+        if (params.has('noHouse')) {
+            const radio = document.querySelector(`input[name=house][value="${params.get('noHouse') === '1' ? 'none' : 'one'}"]`);
+            if (radio) radio.checked = true;
+        }
+        const region = params.get('region');
+        if (region) {
+            const radio = document.querySelector(`input[name=region][value="${region}"]`);
+            if (radio) radio.checked = true;
+        }
+
+        addressInput.value = params.get('address');
+        addressInput.dispatchEvent(new Event('input'));
+
+        // 주소 끝의 "2314동 803호"를 동·호 칸으로 옮기고, 괄호와 동·호를 뗀 기본주소를 조회에 쓴다
+        let lookupAddress = '';
+        const unitMatch = addressInput.value.match(/(\S+?)\s*동\s+(\d+)\s*호\s*$/) || addressInput.value.match(/\s()(\d+)\s*호\s*$/);
+        const isApt = (type || typeOf()) === 'apt' || (type || typeOf()) === 'house';
+        if (isApt && unitMatch) {
+            document.getElementById('aptDong').value = unitMatch[1];
+            document.getElementById('aptHo').value = unitMatch[2];
+            lookupAddress = addressInput.value.replace(unitMatch[0], '').replace(/\s*\([^)]*\)/g, '').trim();
+        }
+
+        // 공시가격을 조회해 공시지가 칸을 채운 뒤 계산한다 (조회 실패해도 계산은 진행, price 파라미터가 직접 오면 그 값을 그대로 씀)
+        if (params.get('price')) {
+            priceInput.value = fmt(params.get('price'));
+        } else if (isApt && lookupAddress) {
+            await runAptLookup(lookupAddress);
+        }
+
+        await bondRateReady;   // 오늘 채권할인율이 들어오기 전에 계산하면 기본값(빈 칸)으로 계산된다
+        calcBtn.click();
+    }
+
+    applyUrlParams();
 
     const toNumber = text => Number(String(text).replace(/[^\d]/g, '')) || 0;
 
